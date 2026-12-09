@@ -285,7 +285,7 @@ def sparse_attention(
             )
         if config.fallback == "torch":
             return _torch_block_sparse(query, key, value, block_map, block_size=config.block_size)
-        return F.scaled_dot_product_attention(query, key, value, dropout_p=0.0)
+        return F.scaled_dot_product_attention(query, key, value, dropout_p=0.0).contiguous()
 
 
 def triton_block_sparse_attention(

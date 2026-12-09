@@ -287,7 +287,12 @@ def _gate_fusion(S, L, G, B, O, N: tl.constexpr, H: tl.constexpr, HO: tl.constex
 
 def fused_gate(sparse, lowrank, logits, bias, head_offset):
     b, h, n, d = sparse.shape
-    out = torch.empty_like(sparse)
+    if d != 128 or sparse.stride(-1) != 1 or lowrank.stride(-1) != 1:
+        raise ValueError("fused_gate needs head_dim 128 inputs with a unit last-dim stride")
+    # _gate_fusion reads sparse/lowrank through their strides but writes out and reads logits in contiguous
+    # [B, H, N] order: empty_like(sparse) would keep a transposed layout (e.g. SDPA's output) and scramble heads.
+    out = torch.empty((b, h, n, d), device=sparse.device, dtype=sparse.dtype)
+    logits = logits.contiguous()
     _gate_fusion[(n, b * h)](sparse, lowrank, logits, bias, out, n, h, head_offset,
                              *sparse.stride()[:3], *lowrank.stride()[:3],
                              enable_fp_fusion=False)
